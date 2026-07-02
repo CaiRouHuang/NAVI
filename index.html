@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>領航員 NAVI：透過 AI 檢查點機制支持設計學習的自我調節歷程</title>
+    <style>
+        /* CSS Reset & Variables - Editorial + Blueprint Hybrid */
+        :root {
+            --bg: #fcfbfa; /* Warm paper */
+            --surface: #ffffff;
+            --surface-alt: #f7f6f3;
+            --text: #1c1b1a; /* Soft black */
+            --text-dim: #5c5b59;
+            --border: #e2e0db;
+            --accent-red: #a43424; /* Academic terracotta */
+            --accent-blue: #1e5a84; /* Blueprint blue */
+            --font-serif: "Noto Serif TC", "Songti TC", "Georgia", serif;
+            --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+            --font-mono: "Fira Code", "JetBrains Mono", monospace;
+            --spacing-sm: 0.5rem;
+            --spacing-md: 1.5rem;
+            --spacing-lg: 3.5rem;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            min-height: 100vh;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            background: var(--surface-alt);
+            border-right: 1px solid var(--border);
+            padding: 2rem 1.5rem;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+
+        .sidebar-brand {
+            font-family: var(--font-serif);
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--accent-red);
+            margin-bottom: 2rem;
+            line-height: 1.3;
+        }
+
+        .sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .sidebar-nav li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-nav a {
+            text-decoration: none;
+            color: var(--text-dim);
+            font-size: 0.95rem;
+            display: block;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            border-left: 3px solid transparent;
+            padding-left: 0.75rem;
+            padding-top: 0.25rem;
+            padding-bottom: 0.25rem;
+            line-height: 1.4;
+        }
+
+        .sidebar-nav a:hover {
+            color: var(--accent-red);
+            background: rgba(164, 52, 36, 0.05);
+        }
+
+        .toc-subnav {
+            list-style: none;
+            padding-left: 1rem;
+            margin-top: 0.5rem;
+            display: none; /* hidden by default, shown by JS */
+        }
+        
+        .toc-subnav a {
+            font-size: 0.85rem;
+            border-left: none;
+            padding-left: 0.5rem;
+            color: #777;
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 2rem 4rem 4rem 3rem;
+            max-width: 1100px;
+        }
+
+        /* Typography */
+        h1, h2, h3, h4, h5 {
+            font-family: var(--font-serif);
+            font-weight: 600;
+            color: var(--text);
+            margin-top: 0;
+            scroll-margin-top: 2rem; /* offset for sticky scrolling if needed */
+        }
+
+        h1 { font-size: 2.8rem; line-height: 1.3; letter-spacing: -0.02em; margin-bottom: 1.5rem; }
+        
+        h2 {
+            font-size: 2.2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+            margin-top: var(--spacing-lg);
+            margin-bottom: var(--spacing-md);
+            position: relative;
+        }
+
+        h2::after {
+            content: "";
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 80px;
+            height: 2px;
+            background-color: var(--accent-red);
+        }
+
+        h3 { font-size: 1.4rem; margin-top: 2.5rem; margin-bottom: 1rem; color: var(--accent-blue); }
+
+        .lead {
+            font-size: 1.2rem;
+            color: var(--text-dim);
+            line-height: 1.7;
+            font-family: var(--font-serif);
+        }
+
+        /* Highlights & Tags */
+        .tag {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            background: rgba(30, 90, 132, 0.1);
+            color: var(--accent-blue);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            border-radius: 3px;
+            margin-right: 0.5rem;
+        }
+
+        .highlight { color: var(--accent-red); font-weight: 600; }
+
+        /* Grids & Cards */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-md); margin: var(--spacing-md) 0; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-md); margin: var(--spacing-md) 0; }
+        
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 1.5rem;
+            position: relative;
+        }
+        
+        .card::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0;
+            width: 4px; height: 100%;
+            background-color: var(--accent-blue);
+            opacity: 0.3;
+        }
+
+        /* Tables */
+        .ve-table-wrapper {
+            overflow-x: auto;
+            margin: var(--spacing-md) 0;
+            border: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.95rem; text-align: left; }
+        th, td { padding: 1.25rem 1.2rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+        th {
+            font-family: var(--font-mono);
+            color: var(--text-dim);
+            font-weight: 500;
+            background-color: var(--surface-alt);
+            letter-spacing: 0.02em;
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background-color: rgba(0,0,0,0.01); }
+
+        /* Images */
+        figure {
+            margin: var(--spacing-md) 0;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            padding: 1rem;
+        }
+        img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        figcaption {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            text-align: center;
+            margin-top: 1rem;
+            font-family: var(--font-serif);
+            border-top: 1px dashed var(--border);
+            padding-top: 0.5rem;
+        }
+
+        /* Mermaid Wrapper */
+        .ve-diagram-shell {
+            border: 1px solid var(--border);
+            background: #fdfdfd;
+            background-image: 
+                linear-gradient(rgba(30, 90, 132, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(30, 90, 132, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            padding: 2rem;
+            margin: var(--spacing-md) 0;
+            position: relative;
+        }
+        .ve-diagram-shell::before {
+            content: "SYSTEM BLUEPRINT";
+            position: absolute;
+            top: 0.5rem; left: 0.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--accent-blue);
+            opacity: 0.7;
+        }
+
+        /* Timeline */
+        .timeline { border-left: 2px solid var(--border); padding-left: var(--spacing-md); margin: var(--spacing-md) 0 1rem 1rem; }
+        .timeline-item { position: relative; margin-bottom: 2rem; }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: calc(-var(--spacing-md) - 6px);
+            top: 6px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            border: 2px solid var(--bg);
+        }
+        .timeline-date { font-family: var(--font-mono); color: var(--accent-red); font-size: 0.85rem; margin-bottom: 0.25rem; display: block; }
+
+        @media (max-width: 900px) {
+            body { grid-template-columns: 1fr; }
+            .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 1.5rem; }
+            .main-content { padding: 2rem 1.5rem; }
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+        }
+    </style>
+    
+    <!-- Mermaid.js -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'base',
+            themeVariables: {
+                primaryColor: '#ffffff',
+                primaryTextColor: '#1c1b1a',
+                primaryBorderColor: '#1e5a84',
+                lineColor: '#5c5b59',
+                secondaryColor: '#f7f6f3',
+                tertiaryColor: '#fcfbfa'
+            },
+            flowchart: { curve: 'basis' }
+        });
+    </script>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <nav class="sidebar">
+        <div class="sidebar-brand">領航員 NAVI<br><span style="font-size:0.9rem; color:var(--text-dim); font-family:var(--font-sans); font-weight:normal;">透過 AI 檢查點機制支持設計學習的自我調節歷程</span></div>
+        <ul class="sidebar-nav">
+            <li>
+                <a href="#ch0">領航員 NAVI：透過 AI 檢查點機制支持設計學習的自我調節歷程</a>
+            </li>
+            <li>
+                <a href="#ch1">1. 緒論 (Introduction)</a>
+                <ul class="toc-subnav">
+                    <li><a href="#ch1-1">設計學習的四大困境</a></li>
+                    <li><a href="#ch1-2">本研究的三項具體貢獻</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#ch2">2. 理論框架 (Theoretical Framework)</a>
+                <ul class="toc-subnav">
+                    <li><a href="#ch2-1">2.1 GenAI 專題式學習研究的理論與方法論缺口</a></li>
+                    <li><a href="#ch2-2">2.2 設計學習中的棘手問題與設計思考</a></li>
+                    <li><a href="#ch2-3">2.3 自我調節學習、後設認知與回饋素養</a></li>
+                    <li><a href="#ch2-4">2.4 目標導向 AI 代理與 Plan to Goal 互動</a></li>
+                    <li><a href="#ch2-5">2.5 FSE 設計理據框架</a></li>
+                    <li><a href="#ch2-6">2.6 透過設計進行研究作為認識論框架</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#ch3">3. 研究方法 (Research Methods)</a>
+                <ul class="toc-subnav">
+                    <li><a href="#ch3-1">3.1 研究取向與研究問題</a></li>
+                    <li><a href="#ch3-2">3.2 RtD 方法論與程序大綱</a></li>
+                    <li><a href="#ch3-3">3.3 設計思考配方</a></li>
+                    <li><a href="#ch3-4">3.4 系統介入設計</a></li>
+                    <li><a href="#ch3-5">3.5 探索性部署設計</a></li>
+                    <li><a href="#ch3-6">3.6 資料蒐集與分析策略</a></li>
+                    <li><a href="#ch3-8">3.8 方法正當性</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#ch4">4. 系統設計過程與機制 (System Design)</a>
+                <ul class="toc-subnav">
+                    <li><a href="#ch4-1">4.1 系統邊界與資料物件</a></li>
+                    <li><a href="#ch4-2">4.2 Checkpoint 生成</a></li>
+                    <li><a href="#ch4-3">4.3 Submission Review</a></li>
+                    <li><a href="#ch4-4">4.4 測試部署：流程錯配 (P03)</a></li>
+                    <li><a href="#ch4-5">4.5 互動修正：語氣調校 (P02)</a></li>
+                    <li><a href="#ch4-6">4.6 最終系統架構</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#ch5">5. 評估與反思 (Evaluation)</a>
+                <ul class="toc-subnav">
+                    <li><a href="#ch5-1">5.1 評估標準：相關、創新與延展</a></li>
+                    <li><a href="#ch5-2">5.2 相關性：回應棘手問題</a></li>
+                    <li><a href="#ch5-3">5.3 創新與創造力：迭代鷹架</a></li>
+                    <li><a href="#ch5-4">5.4 設計命題的修正</a></li>
+                    <li><a href="#ch5-5">5.5 條件化設計原則體系</a></li>
+                    <li><a href="#ch5-6">5.6 邊界聲明與批判性外推</a></li>
+                </ul>
+            </li>
+            <li>
+                <a href="#ch6">6. 結論 (Conclusion)</a>
+            </li>
+            <li>
+                <a href="#references">參考文獻 (References)</a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        
+        <header id="ch0" style="margin-bottom: var(--spacing-lg);">
+            <h1>領航員 NAVI：透過 AI 檢查點機制支持設計學習的自我調節歷程</h1>
+            <p class="lead">
+                本研究採用「透過設計進行研究」(Research through Design, RtD) 方法論，建構並迭代修正一套名為 NAVI 的 AI 檢查點系統作為研究探針。系統將自我調節學習 (SRL)、FSE 設計理據與 Plan to Goal 邏輯轉譯為互動流程，揭露 AI 鷹架在支持設計迭代時的運作邊界與條件化設計知識。
+            </p>
+        </header>
+
+        <!-- Chapter 1 -->
+        <section>
+            <h2 id="ch1">1. 緒論 (Introduction)</h2>
+            <p>設計學生在專題迭代過程中常面臨結構性的困難。傳統上，教師的時間與注意力有限，而設計判斷最需要外部支持的時刻，恰恰是學生在每次版本提交後、下次修改開始前的節點。現有 AI 工具多停留在「內容生成」的層次，缺乏對整體設計歷程的結構化支援。</p>
+            
+            <h3 id="ch1-1">設計學習的四大困境</h3>
+            <div class="grid-2">
+                <div class="card"><strong>目標模糊：</strong>學生跳過問題定義直奔解法，難以判斷修改到什麼程度算足夠。</div>
+                <div class="card"><strong>理據隱性：</strong>學生憑感覺設計，難以用可檢視的方式說明「為何這樣做」。</div>
+                <div class="card"><strong>回饋難轉化：</strong>在評圖現場情緒壓力下，難以將教師意見轉化為下一步行動。</div>
+                <div class="card"><strong>進度感知模糊：</strong>任務缺乏線性指標，學生難以自我評估「哪裡做得夠、哪裡不足」。</div>
+            </div>
+
+            <h3 id="ch1-2">本研究的三項具體貢獻</h3>
+            <ol>
+                <li><strong>RtD 理論轉譯框架：</strong>展示理論（SRL, FSE, Design Thinking）如何在人工物建構中具象化。</li>
+                <li><strong>條件化設計命題：</strong>提出三項具邊界條件的設計知識（結構鷹架時機、AI 形成性回饋、FSE 理據框架）。</li>
+                <li><strong>Prompt 作為社會性設計媒材：</strong>揭露 AI 提示詞語氣如何決定學生將回饋理解為權威判決或可討論的設計材料。</li>
+            </ol>
+        </section>
+
+        <!-- Chapter 2 -->
+        <section>
+            <h2 id="ch2">2. 理論框架 (Theoretical Framework)</h2>
+            <p>生成式人工智慧 (GenAI) 進入專題式學習現場後，設計學習的核心問題不再只是學生是否能產出作品，而是學生如何理解問題、形成設計判斷、接收回饋，並在多次版本之間調整自己的行動。為了解決此棘手問題 (Wicked Problem)，NAVI 系統的設計建立在三個彼此交疊的核心理論視角之上：</p>
+            
+            <div class="grid-3">
+                <div class="card">
+                    <h3 style="margin-top:0;">SRL 迴圈</h3>
+                    <p>將設計歷程轉譯為<strong>前思 (目標設定) → 表現 (自我監控) → 反思 (策略調整)</strong>。AI 負責協助學生把回饋連回自己的設計目標。</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0;">FSE 框架</h3>
+                    <p>迫使學生在「我做了什麼 (Feature)」與「我為什麼這樣做 (Evidence -> Spec)」之間建立可被檢查的邏輯關聯。</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0;">Plan to Goal</h3>
+                    <p>AI 不替學生完成作品，而是將模糊的提案轉化為<strong>階段計畫 (Checkpoints)</strong>，並於每次提交後協助檢視距離目標的差距。</p>
+                </div>
+            </div>
+
+            <p style="margin-top: 2rem;">以下詳述這三個核心視角與其他三個理論及方法論支柱（共六個面向）如何引導系統的後續設計：</p>
+
+            <h3 id="ch2-1">2.1 GenAI 專題式學習研究的理論與方法論缺口</h3>
+            <p>ChatGPT 釋出後，GenAI 在專題式學習中的應用快速擴張。Musiienko（2026）對高等教育專題課程中的 GenAI 研究進行範疇回顧，指出相關研究雖快速增加，卻仍存在明顯理論化不足——許多研究缺少清楚的理論基礎，傾向將 AI 視為生成工具或效率工具，而較少分析學生在與 AI 互動時如何設定目標、理解回饋、監控自己的設計決策，或調整下一輪迭代策略。</p>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 style="margin-top:0; color:var(--text);">缺口一</h3>
+                    <p>缺乏對<strong>整體設計歷程的支援結構</strong>。多數 AI 工具的互動模式是單次問答，無法在多版本之間持續追蹤學生目標與理據演化。</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0; color:var(--text);">缺口二</h3>
+                    <p>缺乏對<strong>設計理據的結構化支援</strong>。AI 工具能評論視覺呈現，卻鮮少協助學生將設計決策轉化為可被檢視的 FSE 理據結構。</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0; color:var(--text);">缺口三</h3>
+                    <p>缺乏對 <strong>AI 回饋社會性介面的設計意識</strong>。若 AI 被設定為評審，學生易把回饋理解為判決而非建議；若設定為導師，則更可能將其視為可討論的設計材料。</p>
+                </div>
+            </div>
+
+            <h3 id="ch2-2">2.2 設計學習中的棘手問題與設計思考</h3>
+            <p>設計任務常具有 wicked problem 的特性（Rittel &amp; Webber, 1973）：問題缺乏單一正確定義，問題理解與解決方案會相互影響。Buchanan（1992）進一步將棘手問題帶入設計領域，說明設計者面對的不是已界定的題目，而是需要透過 framing 才能形成可行方向。</p>
+            <p>Design Thinking 提供一種處理模糊問題的程序語言。<strong>Empathize、Define、Ideate、Prototype 與 Test</strong> 在本研究中並非僵硬流程，而是協助學生將模糊情境轉化為可討論、可操作與可反思的活動，作為系統設計的初始 scaffolding。</p>
+
+            <h3 id="ch2-3">2.3 自我調節學習、後設認知與回饋素養</h3>
+            <p>自我調節學習 (SRL) 描述學習者如何主動設定目標、監控學習過程，並根據回饋調整策略（Zimmerman, 2000）。SRL 通常包含三個循環階段：</p>
+            <div class="grid-3">
+                <div class="card"><h3 style="margin-top:0;">前思 (Forethought)</h3><p>設定目標與策略。Checkpoint 生成機制對應此階段，將提案拆解為可執行的階段目標。</p></div>
+                <div class="card"><h3 style="margin-top:0;">表現 (Performance)</h3><p>於行動中監控進度。FSE 理據提交與 completion rate 對應此階段的自我監控。</p></div>
+                <div class="card"><h3 style="margin-top:0;">反思 (Reflection)</h3><p>根據結果反思並修正下一步。AI 回饋中的反思問題與重新提交對應此階段。</p></div>
+            </div>
+            <p>回饋素養 (feedback literacy) 是關鍵輔助概念。回饋素養不只是願意聽取建議，而是能理解回饋、判斷回饋與自身目標的關係，並將其轉化為下一步行動。Zhan 等人（2025）指出，GenAI 可透過個人化與可反覆互動的特性支持學生回饋參與，但<strong>其效果取決於學生如何與回饋互動，而非 AI 是否單向提供意見</strong>。</p>
+
+            <h3 id="ch2-4">2.4 目標導向 AI 代理與 Plan to Goal 互動</h3>
+            <p>本研究採用「<strong>Plan to Goal</strong>」作為理解 AI 互動的操作性概念（根據 SRL 與 Anthropic context engineering 所提出）：AI 的任務不是替學生完成作品，而是協助學生把模糊提案轉化為階段計畫，再於每一次提交後協助學生看見目前版本與目標之間的距離。</p>
+            <p>當 AI 回饋能指向「原先目標、目前成果與下一步行動」之間的關係時，它便形成一種 Plan to Goal 的互動模式。這種明確化有助於 SRL 的前思與自我監控，但也帶來一個理論張力：越明確的系統結構，越可能影響學生對開放性設計任務的想像，因此設計必須同時處理<strong>結構化與創作自主性之間的平衡</strong>。</p>
+
+            <h3 id="ch2-5">2.5 FSE 設計理據框架</h3>
+            <p>本研究引入 FSE（Feature, Specification, Evidence）作為設計理據框架（Mirabito et al., 2025）。其作用是迫使學生在「我做了什麼」與「我為什麼這樣做」之間建立可被檢查的關係。</p>
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>FSE 元素</th><th>定義</th><th>說明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><span class="tag">Feature</span></td><td>具體設計元素</td><td>角色造型、互動流程、視覺風格或功能安排等</td></tr>
+                        <tr><td><span class="tag">Specification</span></td><td>回應的需求或限制</td><td>該元素回應的使用者需求、情境或設計規格</td></tr>
+                        <tr><td><span class="tag">Evidence</span></td><td>支持決策的理據</td><td>資料、觀察、測試結果、訪談內容或理論推論</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>對 AI 系統而言，FSE 提供一種可操作的分析單位，使 AI 回饋能從<strong>抽象評語轉向具體理據檢查</strong>。若學生能辨識 Feature 是否對應 Specification 並提供 Evidence，便更容易發現設計決策中的空缺。</p>
+
+            <h3 id="ch2-6">2.6 透過設計進行研究作為認識論框架</h3>
+            <p>透過設計進行研究 (RtD) 主張知識可透過設計行動、人工物建構與反思性評估而生成。Frayling（1993）將設計研究區分為 research into design、research for design 與 research through design；Zimmerman 等人（2007）進一步指出，RtD 的成果不只是一個可用產品，也包括設計過程中形成的 framing、方法、概念與設計張力。</p>
+            <p>因此，NAVI 在本研究中不是單純研究工具，而是<strong>研究探針 (research probe)</strong>：它透過被設計、被使用與被修正的過程，揭露 AI 支持設計學習時的可能性與限制。本研究採用 RtD 作為認識論框架，讓理論、人工物與情境在設計與部署中彼此修正，從設計摩擦中生成可討論的設計知識。</p>
+        </section>
+
+        <!-- Chapter 3 -->
+        <section>
+            <h2 id="ch3">3. 研究方法 (Research Methods)</h2>
+            <p>本研究採用<strong>透過設計進行研究 (Research through Design, RtD)</strong> 作為主要方法論，透過設計、實作與部署一套 AI 檢查點系統，探討 AI 如何在設計學習過程中支持學生的自我調節學習。本章清楚交代本研究將如何執行：研究如何界定問題、如何設計人工物、如何安排設計思考流程、如何部署研究探針，以及如何蒐集與分析資料。</p>
+
+            <h3 id="ch3-1">3.1 研究取向與研究問題</h3>
+            <p>本研究提出三個研究問題，分別對應 RtD 的三個層次：人工物如何被設計、人工物如何在情境中被使用，以及研究者如何從落差中形成知識。</p>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);">RQ1：理論轉譯與設計</h3>
+                    <p>如何將目標設定、自我監控、回饋素養與設計理據等理論概念轉譯為具體系統功能與互動流程？</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);">RQ2：探針邊界與摩擦</h3>
+                    <p>系統的哪些設計假設與理論轉譯，會在學生的實際操作與認知落差中被暴露為不足或需要修正？</p>
+                </div>
+                <div class="card">
+                    <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);">RQ3：條件化設計知識</h3>
+                    <p>從系統迭代、部署摩擦與反思中，可抽取出哪些關於 AI 支持設計自我調節學習的中介層次設計知識？</p>
+                </div>
+            </div>
+
+            <h3 id="ch3-2">3.2 RtD 方法論與程序大綱</h3>
+            <figure>
+                <img src="assets/figure_1_rtd_process_v2.png" alt="RtD Process">
+                <figcaption>Fig 1. RtD 程序大綱：呈現理論框架、系統原型、部署資料與反思性設計知識的循環關係。</figcaption>
+            </figure>
+            <div class="timeline">
+                <div class="timeline-item">
+                    <span class="timeline-date">Phase 1: Select & Framing</span>
+                    <strong>界定棘手問題與建立設計命題</strong><br>建立 DP1 (結構化提案支持前思)、DP2 (AI 回饋支持自我監控)、DP3 (FSE 框架支持理據外顯化)、DP4 (效果受任務時長與回饋素養影響)。
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-date">Phase 2: Design Process</span>
+                    <strong>NAVI 探針實作</strong><br>將設計命題轉譯為 NAVI 系統，包含提案輸入、AI 生成 checkpoints、成果提交與反思紀錄。
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-date">Phase 3: Exploratory Deployment</span>
+                    <strong>探索性部署</strong><br>將系統放入真實設計任務情境，收集學生使用過程、訪談、系統紀錄與設計備忘錄。
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-date">Phase 4: Reflective Evaluation</span>
+                    <strong>部署、紀錄與反思性分析</strong><br>辨識系統與實際認知過程的落差，將原先單一命題修正為具有邊界的條件化設計知識。
+                </div>
+            </div>
+
+            <h3 id="ch3-3">3.3 設計思考配方 (Recipe of Design Thinking)</h3>
+            <p>本研究採用 design thinking 作為微觀設計流程的初始配方。此配方並非固定線性步驟，而是用來組織學生與系統互動的程序骨架。</p>
+            <div class="ve-diagram-shell">
+                <pre class="mermaid">
+                flowchart LR
+                    A([Empathize<br>理解情境]) --> B([Define<br>界定挑戰])
+                    B --> C([Ideate<br>發想收斂])
+                    C --> D([Prototype<br>建立版本])
+                    D --> E([Test<br>AI回饋與反思])
+                    E -.->|迭代| C
+                </pre>
+            </div>
+            <div class="grid-2">
+                <div>
+                    <div class="card" style="margin-bottom:1rem;">
+                        <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);"><span class="tag">Empathize</span> <span class="tag">Define</span> 前思階段</h3>
+                        <p>學生描述問題情境與痛點，將觀察轉化為設計挑戰 (如 HMW 問句)。系統以此作為後續 AI 生成 Checkpoint Criteria 的依據。</p>
+                    </div>
+                    <div class="card" style="margin-bottom:1rem;">
+                        <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);"><span class="tag">Ideate</span> <span class="tag">Prototype</span> 表現階段</h3>
+                        <p>提出多個概念並說明收斂理由，提交可被檢視的設計版本。學生提交的版本與檔案內容將成為 AI 評估的材料。</p>
+                    </div>
+                    <div class="card">
+                        <h3 style="margin-top:0; font-size:1.1rem; color:var(--text);"><span class="tag">Test</span> 反思階段</h3>
+                        <p>AI 依據 criteria 提供逐項回饋。學生判斷回饋參考價值，並決定下一版修改策略，完成 SRL 的反思循環。</p>
+                    </div>
+                </div>
+                <div class="card" style="display:flex; flex-direction:column; gap:0.5rem;">
+                    <embed src="assets/figure_2_dt_recipe_v5.pdf" type="application/pdf" width="100%" height="450px" style="border:1px solid var(--border);" />
+                    <figcaption>Fig 2. 設計思考配方對應至系統的具體介面與資料流程。</figcaption>
+                </div>
+            </div>
+
+            <h3 id="ch3-4">3.4 系統介入設計</h3>
+            <p>系統介入包含五個主要模組，共同構成一個可觀察的 SRL 支援環境：</p>
+            <ol>
+                <li><strong>提案輸入模組</strong>：學生輸入專案名稱、設計目標、預期產出與參考資料。</li>
+                <li><strong>AI checkpoint 生成模組</strong>：AI 根據提案生成階段目標、期限、權重、評估標準與求助提示。</li>
+                <li><strong>checkpoint 編輯模組</strong>：學生可預覽、修改、新增或刪除 AI 生成的目標。</li>
+                <li><strong>成果提交與 AI review 模組</strong>：學生上傳成果，AI 依據 criteria 進行形成性回饋。</li>
+                <li><strong>反思與研究紀錄模組</strong>：記錄學生方向清晰度、回饋價值判斷、版本變化與重新提交行為。</li>
+            </ol>
+
+            <h3 id="ch3-5">3.5 探索性部署設計</h3>
+            <p>本研究採探索性部署 (exploratory deployment)，將探針置入設計情境中，以逼出設計假設與實際認知過程的落差。參與者採立意抽樣，作為情境探測器 (Contextual probes)。</p>
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>參與者</th>
+                            <th>領域背景</th>
+                            <th>設計年資</th>
+                            <th>AI 使用頻率</th>
+                            <th>面對開放任務知不知道先做什麼</th>
+                            <th>實際部署順序</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>P03</strong></td>
+                            <td>數位內容科技 (平面、角色)</td>
+                            <td>1-3 年</td>
+                            <td>經常</td>
+                            <td>不同意 (2/5)</td>
+                            <td>第一輪 (Chapter 4.4)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>P02</strong></td>
+                            <td>多媒體動畫 (角色、動態)</td>
+                            <td>7 年以上</td>
+                            <td>偶爾</td>
+                            <td>普通 (3/5)</td>
+                            <td>第二輪 (Chapter 4.5)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <figure>
+                <embed src="assets/figure_3_deployment_flow_v3.pdf" type="application/pdf" width="100%" height="600px" style="border:1px solid var(--border);" />
+                <figcaption>Fig 3. 探索性部署流程。涵蓋前測、任務說明、提案、成果提交、AI 回饋、反思回應及後測訪談。</figcaption>
+            </figure>
+
+            <h3 id="ch3-6">3.6 資料蒐集與 3.7 分析策略</h3>
+            <p>本研究採多角化資料蒐集，包含：前測問卷、後測問卷、系統事件紀錄 (log)、提交作品與文字說明、訪談紀錄、以及研究者設計備忘錄。</p>
+            <p>分析策略採質性詮釋與描述性量化並行：</p>
+            <div class="grid-2">
+                <div class="card"><strong>1. 理論概念對應 (Conceptual Mapping)</strong><br>檢視參與者回覆中是否有「目標設定」、「自我監控」與「批判性採納」特徵。</div>
+                <div class="card"><strong>2. 事件軌跡分析 (Event Trajectory)</strong><br>重建使用流程，與系統預設線性流程比對以辨識錯配。</div>
+                <div class="card"><strong>3. 設計理據分析 (Rationale Analysis)</strong><br>檢視學生是否自發呈現 FSE 之間的結構化對應關係。</div>
+                <div class="card"><strong>4. 設計張力辨識與命題修正</strong><br>辨識結構化流程與創意發散的張力，將設計命題修正為條件化知識。</div>
+            </div>
+
+            <h3 id="ch3-8">3.8 方法正當性</h3>
+            <p>本研究將 NAVI 視為一個設計研究人工物。其價值不只在於功能是否完成，也在於它如何將 SRL、FSE 與 AI 形成性回饋轉譯為具體互動，並在部署中揭露 AI 支持設計學習的條件與限制。</p>
+        </section>
+
+        <!-- Chapter 4 -->
+        <section>
+            <h2 id="ch4">4. 系統設計過程與機制 (System Design)</h2>
+            <p>不同於線性敘事，本研究將系統設計視為一連串<strong>「設計行動-問題暴露-再設計」</strong>的 RtD 循環。每一輪迭代皆說明引入的理論框架、轉譯的系統構件，以及在實作或部署中暴露的限制。</p>
+            
+            <figure>
+                <embed src="assets/figure_4_rtd_cycle.pdf" type="application/pdf" width="100%" height="600px" style="border:1px solid var(--border);" />
+                <figcaption>Fig 4. NAVI 的 RtD 迭代邏輯：從「設計假設、實作、觀察、暴露」到「調整」的循環。</figcaption>
+            </figure>
+
+            <h3 id="ch4-1">4.1 系統邊界：AI 檢查點平台的資料物件與部署範圍</h3>
+            <p>第一輪的核心邏輯是將模糊的設計歷程轉換為可被系統追蹤的物件：作業、專案、檢查點、版本提交、AI 回饋與學生反思。系統收斂了邊界，從原本龐大的「完整教學生態」轉向「一個可部署的研究探針」，專注於觀察 AI 檢查點是否能支持學生自我調節。</p>
+            <div class="card" style="margin: var(--spacing-md) 0;">
+                <h4 style="margin-top:0; color:var(--accent-blue);">命名隱喻：NAVI (領航)</h4>
+                <p>學習者並非朝著一個絕對正確解答前進 (Compass)，而是必須在探索中不斷重新量測與校準航點 (Navigation)。系統要求學生在外顯理據後自主判斷下一步，這是系統從「權威評量」退位為「形成性探針」的設計決策。</p>
+            </div>
+            <figure>
+                <embed src="assets/figure_5_system_boundary.pdf" type="application/pdf" width="100%" height="600px" style="border:1px solid var(--border);" />
+                <figcaption>Fig 5. 系統邊界的收斂過程。從教學平台聚焦為研究探針。</figcaption>
+            </figure>
+
+            <h3 id="ch4-2">4.2 Checkpoint 生成：銜接期中提案與期末實作</h3>
+            <p>第二輪的設計問題在於：若核心是檢查點，該由誰產生？NAVI 讓 AI 根據學生提案（Empathize, Define, Ideate）生成專案化的子任務，將期中提案銜接至期末實作（Prototype, Test）。</p>
+            <p>系統實作了「生成後可預覽與編輯」的設計，學生不是被動接受，而是必須檢視自己的提案是否足以支撐階段目標。這將提案階段轉變為 SRL 的<strong>前思循環</strong>。</p>
+            <figure>
+                <img src="assets/figure_6_ai_checkpoint_flow_v2.png" alt="AI Checkpoint Flow">
+                <figcaption>Fig 6. AI 生成檢查點流程。將期中提案轉化為專案化檢查點。</figcaption>
+            </figure>
+
+            <h3 id="ch4-3">4.3 Submission Review：以 FSE 檢查設計理據</h3>
+            <p>第三輪將學生提交的成果與 <strong>FSE 設計理據</strong> 綁定，要求 AI 在評估時不只檢查交付物，也檢查決策是否有足夠證據支持。</p>
+            <div class="ve-diagram-shell">
+                <pre class="mermaid">
+                graph TD
+                    A[學生提交 Text + Files] --> B[預處理萃取影像與文字]
+                    B --> E[多模態 AI 審查]
+                    E --> F{1. 視覺交叉驗證}
+                    F -->|不符| G[標示落差調降分數]
+                    F -->|相符| H{2. FSE 邏輯追蹤}
+                    H -->|薄弱| I[產生反思問題 Reflection Questions]
+                    H -->|強烈| J[肯認決策]
+                    G --> K[計算完成度 Completion Rate >= 80%]
+                    I --> K
+                    J --> K
+                    K --> L{>= 80% ?}
+                    L -->|Yes| M[Passed]
+                    L -->|No| N[Needs Revision]
+                </pre>
+            </div>
+            <p>此輪設計的雙重防線（視覺交叉驗證與邏輯追蹤）有效防堵了學生以無意義文字迎合系統。但同時暴露出張力：明確的分數與門檻可能讓缺乏經驗的學生將系統視為權威評量。</p>
+            <figure>
+                <img src="assets/figure_7_feedback_loop.png" alt="Feedback Loop">
+                <figcaption>Fig 7. FSE 與 SRL 回饋循環。完成度分數與反思問題引導學生下一版迭代。</figcaption>
+            </figure>
+
+            <h3 id="ch4-4">4.4 第一次測試部署觀察：流程錯配與認知負荷 (P03)</h3>
+            <p>第四輪將系統投入 P03（1-3 年經驗）的「角色設計」任務。結果揭露了嚴重的<strong>流程錯配</strong>：角色設計高度仰賴視覺發想，系統卻要求過早進入結構化提案，造成認知超載。</p>
+            
+            <div class="grid-2">
+                <figure>
+                    <embed src="assets/NAVI 實驗_P03_人物誌.pdf" type="application/pdf" width="100%" height="400px" style="border:1px solid var(--border);" />
+                    <figcaption>Fig 8. P03 角色設計人物誌。P03 習慣從視覺與設定出發，而非結構化目標。</figcaption>
+                </figure>
+                <figure>
+                    <embed src="assets/NAVI 實驗_P03_發想.pdf" type="application/pdf" width="100%" height="400px" style="border:1px solid var(--border);" />
+                    <figcaption>Fig 9. P03 視覺發想草圖。在系統尚未提供白板空間時，學生的視覺探索與系統的文字填寫產生落差。</figcaption>
+                </figure>
+            </div>
+            
+            <div class="grid-2">
+                <div class="card">
+                    <h4 style="margin-top:0;">結構支持有效，但主體性低</h4>
+                    <p>P03 給予「結構支持」高分 (4~5)，但對「批判性判斷 AI 回饋」僅給 2 分，並擔心「AI 限制創意」(5 分)。這顯示他雖然採用了 AI 建議，卻不覺得自己在主動判斷。</p>
+                </div>
+                <div class="card">
+                    <h4 style="margin-top:0;">互動語氣層面限制</h4>
+                    <p>第一版 AI 提示詞設定為「學術檢查點評審 (academic reviewer)」，P03 反映「充滿文謅謶的用詞，容易抓不到重點」，這成為介面最大的限制。</p>
+                </div>
+            </div>
+            
+            <figure>
+                <img src="assets/figure_8_mismatch_v3.png" alt="Process Mismatch">
+                <figcaption>Fig 10. 流程錯配：系統線性假設與角色設計發散需求產生衝突。</figcaption>
+            </figure>
+
+            <figure>
+                <img src="assets/NAVI 實驗_P03_第一次繳交.png" alt="P03 第一次繳交">
+                <figcaption>Fig 11. P03 第一次繳交成果與 AI 回饋。P03 覺得學術語氣過於壓迫且難以抓到重點。</figcaption>
+            </figure>
+
+            <h3 id="ch4-5">4.5 互動修正：白板前置與 Prompt 語氣調校 (P02)</h3>
+            <p>第五輪針對限制進行修正 (P02，7 年以上經驗)。加入「白板自由發想」作為前置活動，並將 AI 提示詞從「嚴肅學術裁判」改為「溫暖的設計工作室導師 (warm design studio mentor)」。</p>
+            
+            <figure>
+                <embed src="assets/NAVI 實驗_P02_白板.pdf" type="application/pdf" width="100%" height="500px" style="border:1px solid var(--border);" />
+                <figcaption>Fig 12. P02 白板前置發想。釋放初期的視覺發想空間，成功降低認知負荷。</figcaption>
+            </figure>
+
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>評估構面</th>
+                            <th>P03 評分 (學術語氣)</th>
+                            <th>P02 評分 (導師語氣)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>我有批判性地判斷 AI 回饋</td><td><strong>2</strong> (不同意)</td><td><strong>5</strong> (非常同意)</td></tr>
+                        <tr><td>我擔心 AI 回饋可能限制我的創意</td><td><strong>5</strong> (非常同意)</td><td><strong>3</strong> (普通)</td></tr>
+                        <tr><td>邏輯性 (步驟符合設計直覺)</td><td>3 (普通)</td><td>5 (非常同意)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>P02 的高滿意度可能來自：(1) 更豐富的設計年資；(2) 溫暖語氣降低權威感；(3) 白板前置活動釋放了初期的視覺發想空間。</p>
+            
+            <figure>
+                <img src="assets/NAVI 實驗_P02_第一次繳交.png" alt="P02 第一次繳交">
+                <figcaption>Fig 13. P02 第一次繳交的視覺進度與系統畫面。</figcaption>
+            </figure>
+
+            <div class="grid-2">
+                <figure>
+                    <img src="assets/figure_9_prompt_material_v3.png" alt="Prompt Material">
+                    <figcaption>Fig 14. Prompt 作為設計媒材的轉變。語氣的調校影響防衛心態。</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/p02_checkpoint_cp1_result.png" alt="P02 Result">
+                    <figcaption>Fig 15. P02 收到溫暖導師語氣之 AI 回饋，喚起主動判斷。</figcaption>
+                </figure>
+            </div>
+
+            <h3 id="ch4-6">4.6 最終系統架構</h3>
+            <p>經過迭代，NAVI 系統架構確立為五個層次：(1) 作業與專案設定、(2) AI 檢查點生成、(3) 提交與證據處理、(4) AI 形成性回饋、(5) 研究紀錄與反思。</p>
+            <figure>
+                <embed src="assets/figure_10_system_architecture_v2.pdf" type="application/pdf" width="100%" height="600px" style="border:1px solid var(--border);" />
+                <figcaption>Fig 16. NAVI 最終系統五層架構，將目標、證據與反思轉化為可記錄的資料。</figcaption>
+            </figure>
+        </section>
+
+        <!-- Chapter 5 -->
+        <section>
+            <h2 id="ch5">5. 評估與反思 (Evaluation & Knowledge)</h2>
+            <p>本章以<strong>「迭代反饋迴圈」</strong>作為評估邏輯：理論框架提供初始設計基準，系統實作將理論轉譯為功能，部署資料暴露理論轉譯的限制，最後再回到理論框架修正本研究的設計主張。評估重點在於是否產生了新的設計知識。</p>
+
+            <h3 id="ch5-1">5.1 評估標準：相關、創新與延展</h3>
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>評估標準</th>
+                            <th>本研究的判準</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>相關性 (Relevance)</strong></td>
+                            <td>系統是否實際回應了設計學習中的模糊性、學生自我調節與回饋素養問題。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>創新性 (Innovation)</strong></td>
+                            <td>系統是否將 AI 從內容生成工具轉化為支持目標設定、理據檢查與迭代反思的學習鷹架。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>延展性 (Extensibility)</strong></td>
+                            <td>是否從特定原型與部署中，抽取出可供其他情境參考的條件化設計知識。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 id="ch5-2">5.2 相關性：回應棘手問題</h3>
+            <p>本研究的相關性體現在問題設定上。既有 GenAI 專案常聚焦於產出，但本研究將 AI 放入歷程中，關注學生如何設定目標、理解回饋、監控變化。NAVI 透過將模糊的期中提案轉化為具體的檢查點，提供了一種可暫時穩定問題的結構。但部署也揭露：系統的有效性受任務類型、學生經驗與回饋素養的高度影響。</p>
+
+            <h3 id="ch5-3">5.3 創新與創造力：迭代鷹架與 FSE 轉譯</h3>
+            <p>系統創新在於將多個理論轉譯為可運作的學習系統：如 Checkpoint 生成機制 (Plan to Goal)、FSE 理據檢查、將 Prompt 視為設計媒材，以及系統資料模型對學習過程的紀錄能力。</p>
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>FSE 元素</th>
+                            <th>P02 視覺設計：輪廓特徵</th>
+                            <th>P02 互動設計：害羞反應</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong><span class="tag">Feature</span></strong>具體特徵</td>
+                            <td>100% 圓潤輪廓、無銳角、水滴型</td>
+                            <td>被注視後透明度降至 50%、身體縮小</td>
+                        </tr>
+                        <tr>
+                            <td><strong><span class="tag">Spec</span></strong>限制/需求</td>
+                            <td>給予「低威脅感」，不像傳統通知</td>
+                            <td>從「監視者」轉變為「被陪伴者」</td>
+                        </tr>
+                        <tr>
+                            <td><strong><span class="tag">Evidence</span></strong>支持理據</td>
+                            <td>形狀心理學中圓形代表安全與友善</td>
+                            <td>將權力關係反轉，降低使用者被管理的感受</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="grid-3" style="margin-top: var(--spacing-lg);">
+                <figure>
+                    <img src="assets/NAVI 實驗_P02_提案書_視覺計畫(FSE).png" alt="P02 FSE 視覺計畫">
+                    <figcaption>Fig 17. P02 於提案書中展開的視覺計畫 FSE 理據鏈。</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/NAVI 實驗_P02_提案書_應用情境(FSE).png" alt="P02 FSE 應用情境">
+                    <figcaption>Fig 18. P02 於提案書中展開的應用情境 FSE 理據鏈。</figcaption>
+                </figure>
+                <figure>
+                    <img src="assets/NAVI 實驗_P02_提案書_設計理由總結(FSE).png" alt="P02 FSE 設計理由總結">
+                    <figcaption>Fig 19. P02 設計理由總結，顯示豐富設計經驗者能自發外顯推論。</figcaption>
+                </figure>
+            </div>
+
+            <figure>
+                <img src="assets/NAVI 實驗_P02_成果2.png" alt="P02 第二次成果">
+                <figcaption>Fig 20. P02 依據第一次形成性回饋進行迭代後的第二次成果。從圖中可見 P02 在維持原本視覺特徵 (Feature) 與低威脅感 (Specification) 的前提下，根據回饋進一步修正了設計細節。</figcaption>
+            </figure>
+
+            <h3 id="ch5-4">5.4 設計命題的修正</h3>
+            <p>RtD 的評估結果不是「系統有效」或「無效」的二分判斷，而是指出設計命題在何種條件下成立：</p>
+            <div class="ve-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>原始設計命題 (DP)</th>
+                            <th>部署中暴露的張力/限制</th>
+                            <th>修正後：條件化命題</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>DP1：結構化提案支持前思</strong></td>
+                            <td>若在視覺發想尚未成熟時過早要求結構化，會引發認知超載。</td>
+                            <td class="highlight">鷹架介入時機必須與任務發散收斂節奏對齊，過早的結構化會扼殺探索。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>DP2：AI 回饋支持自我監控</strong></td>
+                            <td>語氣過於學術時，學生覺得被權威壓迫且易照單全收。</td>
+                            <td class="highlight">回饋效力根本上取決於使用者詮釋回饋的主動性，以及語氣是否成功削弱權威感。</td>
+                        </tr>
+                        <tr>
+                            <td><strong>DP3：FSE 支持理據外顯化</strong></td>
+                            <td>容易淪為應付差事的格式化填寫 (Gaming the system)。</td>
+                            <td class="highlight">FSE 需搭配 AI 邏輯追問與跨版本追蹤，否則極易退化為形式化的作業。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 id="ch5-5">5.5 條件化設計原則體系</h3>
+            <div class="grid-3">
+                <div class="card">
+                    <h4 style="margin-top:0;">1. 流程原則</h4>
+                    <p><strong>結構介入的時機性：</strong> AI 應支援設計流程的動態節奏，而非將所有任務強制納入同一套線性框架。前期需保留無結構發想區。</p>
+                </div>
+                <div class="card">
+                    <h4 style="margin-top:0;">2. 互動原則</h4>
+                    <p><strong>回饋的社會性與素養依賴：</strong> AI 提示詞是社會性介面。必須以「溫暖導師」語氣削弱權威感，並依學生經驗提供分層鷹架。</p>
+                </div>
+                <div class="card">
+                    <h4 style="margin-top:0;">3. 工具原則</h4>
+                    <p><strong>理據外化的形式與實質：</strong> FSE 可幫助學生將直覺轉化為可檢查資料，但必須搭配邏輯追問機制，並將過程保存為學習分析資料。</p>
+                </div>
+            </div>
+
+            <h3 id="ch5-6">5.6 邊界聲明與批判性外推</h3>
+            <div class="grid-2">
+                <div class="card" style="border-left:4px solid var(--accent-red);">
+                    <h4 style="margin-top:0;">共同調節與系統調節的張力</h4>
+                    <p>若缺乏教師後設認知引導（告知 AI 建議可被質疑），AI 的鷹架可能退化為「系統調節」，剝奪學生的設計主體性。</p>
+                </div>
+                <div class="card" style="border-left:4px solid var(--accent-red);">
+                    <h4 style="margin-top:0;">認知代工風險</h4>
+                    <p>對於焦慮或缺乏回饋素養的學生，AI 條理分明容易產生「權威幻覺」，讓「修改設計」退化為「聽從 AI 指令」。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chapter 6 -->
+        <section>
+            <h2 id="ch6">6. 結論 (Conclusion)</h2>
+            <p>NAVI 作為研究探針證明了：AI 可以在專題式學習中扮演比生成工具更細緻的角色：它可以協助學生建立階段目標、檢視設計理據、理解回饋並規劃下一次修改。</p>
+            
+            <p>探索性部署揭示了，本研究的貢獻不在於提出普遍有效的 AI 教學工具，而在於精準揭示了 AI 支持設計學習時必須面對的條件、張力與倫理風險。這種支持只有在系統尊重任務類型、控制 AI 權威感、培養學生回饋素養，並保留設計者自主判斷時才可能成立。</p>
+
+            <p class="lead" style="margin-top: 2rem;">
+                AI 鷹架的價值不在於替學生完成設計，而在於協助學生更清楚地看見自己的設計判斷如何形成、如何被挑戰，以及如何在下一輪迭代中被重新組織。
+            </p>
+        </section>
+
+        <!-- References -->
+        <section>
+            <h2 id="references">參考文獻 (References)</h2>
+            <div style="font-family: var(--font-serif); font-size: 0.85rem; color: var(--text-dim); line-height: 1.6;">
+                <p>[1] O. O. Musiienko, "From maker to curator: A scoping review of generative artificial intelligence in design higher education," <em>Educational Dimension</em>, vol. 14, pp. 158-177, 2026.</p>
+                <p>[2] H. W. J. Rittel and M. M. Webber, "Dilemmas in a general theory of planning," <em>Policy Sciences</em>, vol. 4, no. 2, pp. 155-169, 1973.</p>
+                <p>[3] R. Buchanan, "Wicked problems in design thinking," <em>Design Issues</em>, vol. 8, no. 2, pp. 5-21, 1992.</p>
+                <p>[4] K. Dorst, <em>Frame Innovation: Create New Thinking by Design</em>. MIT Press, 2015.</p>
+                <p>[5] S. Doorley et al., <em>Design Thinking Bootleg</em>. Stanford, CA, USA: d.school, 2018.</p>
+                <p>[6] B. J. Zimmerman, "Attaining self-regulation: A social cognitive perspective," in <em>Handbook of Self-Regulation</em>, 2000, pp. 13-39.</p>
+                <p>[7] J. A. Greene et al., "Fostering creative performance in art and design education via self-regulated learning," <em>Instructional Science</em>, vol. 47, no. 2, pp. 127-149, 2019.</p>
+                <p>[8] A. Ateş Akdeniz, "Exploring the impact of self-regulated learning intervention on students' strategy use and performance in a design studio course," <em>International Journal of Technology and Design Education</em>, 2023.</p>
+                <p>[9] S. Kavousi et al., "Modeling metacognition in design thinking and design making," <em>International Journal of Technology and Design Education</em>, 2020.</p>
+                <p>[10] D. A. Schön, <em>The Reflective Practitioner: How Professionals Think in Action</em>. Routledge, 1992.</p>
+                <p>[11] Y.-C. G. Yen et al., "Listen to others, listen to yourself: Combining feedback review and reflection to improve iterative design," in <em>Proc. C&C '17</em>, 2017.</p>
+                <p>[12] Y. Zhan et al., "Generative artificial intelligence as an enabler of student feedback engagement: A framework," <em>Higher Education Research & Development</em>, 2025.</p>
+                <p>[13] P. Rajasekaran et al., "Effective context engineering for AI agents," Anthropic, 2025.</p>
+                <p>[14] Y. Mirabito et al., "Characterizing design rationales using computational linguistics and human evaluations," <em>Journal of Mechanical Design</em>, 2025.</p>
+                <p>[15] C. Frayling, "Research in art and design," <em>Royal College of Art Research Papers</em>, 1993.</p>
+                <p>[16] D. Godin and M. Zahedi, "Aspects of research through design: A literature review," in <em>Proc. Design's Big Debates</em>, 2014.</p>
+                <p>[17] J. Zimmerman et al., "Research through design as a method for interaction design research in HCI," in <em>Proc. CHI '07</em>, 2007.</p>
+                <p>[18] T. Fenn, "Writing-up research through design," in <em>Proc. 8th International Design Education Conference</em>, 2019.</p>
+                <p>[19] P. Dalsgaard, "Experimental systems in research through design," in <em>Proc. CHI '16</em>, 2016.</p>
+                <p>[20] J. Saint et al., "Temporally-focused analytics of self-regulated learning: A systematic review of literature," <em>Computers and Education: Artificial Intelligence</em>, 2022.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Scrollspy Script -->
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const observerOptions = {
+            root: null,
+            rootMargin: '-5% 0px -70% 0px',
+            threshold: 0
+        };
+
+        // Select all headers with IDs
+        const targets = Array.from(document.querySelectorAll('h2[id], h3[id], header[id]'));
+        
+        const observer = new IntersectionObserver((entries) => {
+            // Find the most recently intersecting entry
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    updateSidebar(entry.target.id);
+                }
+            });
+        }, observerOptions);
+
+        targets.forEach(target => observer.observe(target));
+
+        function updateSidebar(id) {
+            // Remove active styles from all links
+            document.querySelectorAll('.sidebar-nav a').forEach(a => {
+                a.style.color = 'var(--text-dim)';
+                a.style.borderLeftColor = 'transparent';
+                a.style.fontWeight = '500';
+            });
+
+            // Hide all subnavs initially
+            document.querySelectorAll('.toc-subnav').forEach(nav => {
+                nav.style.display = 'none';
+            });
+
+            // Find the active link
+            const activeLink = document.querySelector(`.sidebar-nav a[href="#${id}"]`);
+            if (activeLink) {
+                // Apply active style
+                activeLink.style.color = 'var(--accent-red)';
+                activeLink.style.borderLeftColor = 'var(--accent-red)';
+                activeLink.style.fontWeight = '600';
+
+                // Handle subnav expansion
+                const parentSubnav = activeLink.closest('.toc-subnav');
+                if (parentSubnav) {
+                    // It's a sub-link: expand its parent subnav and slightly highlight parent main link
+                    parentSubnav.style.display = 'block';
+                    const mainLink = parentSubnav.parentElement.querySelector('a');
+                    if (mainLink && mainLink !== activeLink) {
+                        mainLink.style.color = 'var(--text)';
+                        mainLink.style.borderLeftColor = 'rgba(164, 52, 36, 0.3)';
+                    }
+                } else {
+                    // It's a main link: expand its own subnav if it exists
+                    const siblingSubnav = activeLink.nextElementSibling;
+                    if (siblingSubnav && siblingSubnav.classList.contains('toc-subnav')) {
+                        siblingSubnav.style.display = 'block';
+                    }
+                }
+            }
+        }
+    });
+    </script>
+</body>
+</html>
